@@ -1,4 +1,4 @@
-const DEFAULTS = { multiplier: 2, delay: 200, autoSkip: true };
+const SITE = siteOf(location.hostname);
 let { multiplier, delay, autoSkip } = DEFAULTS;
 
 let active = null; // which input started the speed-up: "key" | "mouse" | null
@@ -9,23 +9,20 @@ let mouseTimer = null;
 let suppressClick = false;
 let badge = null;
 
-chrome.storage.sync.get(DEFAULTS, (s) => ({ multiplier, delay, autoSkip } = s));
-chrome.storage.sync.onChanged.addListener((c) => {
-  if (c.delay) delay = c.delay.newValue;
-  if (c.autoSkip) autoSkip = c.autoSkip.newValue;
-  if (c.multiplier) {
-    multiplier = c.multiplier.newValue;
-    const v = getVideo();
-    if (active && v) {
-      v.playbackRate = multiplier;
-      showBadge(true);
-    }
+async function applySettings() {
+  ({ multiplier, delay, autoSkip } = await loadSettings(SITE));
+  const v = getVideo();
+  if (active && v) {
+    v.playbackRate = multiplier;
+    showBadge(true);
   }
-});
+}
+applySettings();
+chrome.storage.sync.onChanged.addListener(applySettings);
 
 // Both sites are SPAs with preview videos on browse pages; only act on the player page.
 // Netflix: /watch/<id>. Disney+: /video/<id> or /play/<id>, optionally behind a locale prefix (/en-gb/play/...).
-const WATCH = location.hostname.endsWith("disneyplus.com") ? /\/(video|play)\// : /^\/watch/;
+const WATCH = SITE === "disney" ? /\/(video|play)\// : /^\/watch/;
 const onWatch = () => WATCH.test(location.pathname);
 const getVideo = () => {
   if (!onWatch()) return null;
@@ -155,7 +152,6 @@ for (const type of ["pointerup", "mouseup", "click"]) {
 }
 
 // --- Scroll while holding: step through the speed presets ---
-const PRESETS = [1.25, 1.5, 1.75, 2, 2.5, 3, 4]; // ponytail: copy of popup.js PRESETS, keep in sync
 let lastWheel = 0;
 window.addEventListener(
   "wheel",
@@ -171,7 +167,7 @@ window.addEventListener(
     if (!next) return;
     multiplier = v.playbackRate = next;
     showBadge(true);
-    chrome.storage.sync.set({ multiplier: next });
+    saveSetting(SITE, "multiplier", next);
   },
   { capture: true, passive: false }
 );

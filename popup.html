@@ -30,6 +30,12 @@
       h1 { margin: 0; font-size: 15px; font-weight: 600; }
       h1 small { display: block; color: var(--muted); font-weight: 400; font-size: 11px; }
 
+      .sites { display: flex; gap: 4px; margin: 0 0 10px; padding: 4px; border: 0; border-radius: 12px; background: var(--card); }
+      .sites label { flex: 1; padding: 7px 0; border-radius: 8px; color: var(--muted); font-weight: 600; text-align: center; cursor: pointer; }
+      .sites label:has(:checked) { background: var(--line); color: var(--text); }
+      .sites label:has(:focus-visible) { outline: 2px solid var(--text); }
+      .sites input { position: absolute; opacity: 0; pointer-events: none; }
+
       .card { background: var(--card); border-radius: 12px; padding: 14px; margin-bottom: 10px; }
       .row { display: flex; justify-content: space-between; align-items: baseline; }
       .label { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .06em; }
@@ -112,6 +118,11 @@
       <h1>Hold to Speed<small>for Netflix &amp; Disney+</small></h1>
     </header>
 
+    <fieldset class="sites" aria-label="Settings for">
+      <label><input type="radio" name="site" id="netflix" />Netflix</label>
+      <label><input type="radio" name="site" id="disney" />Disney+</label>
+    </fieldset>
+
     <section class="card" id="speedCard">
       <div class="row">
         <span class="label">Speed</span>
@@ -150,6 +161,7 @@
       <p class="hint">How long to hold before speed-up starts. Anything shorter still plays/pauses.</p>    </details>
 
     <footer>Hold <kbd>Space</kbd> or <kbd>Left click</kbd> on the player</footer>
+    <script src="settings.js"></script>
     <script src="popup.js"></script>
   </body>
 </html>

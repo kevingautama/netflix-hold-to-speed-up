@@ -1,10 +1,9 @@
-const PRESETS = [1.25, 1.5, 1.75, 2, 2.5, 3, 4];
-const DEFAULTS = { multiplier: 2, delay: 200, autoSkip: true };
 const $ = (id) => document.getElementById(id);
 
 const speed = $("speed");
 const custom = $("custom");
 const delay = $("delay");
+let site = "netflix"; // which site's settings are shown
 speed.max = PRESETS.length - 1;
 
 for (const [i, p] of PRESETS.entries()) {
@@ -29,24 +28,35 @@ function setSpeed(m, save) {
   $("labels").querySelectorAll("button").forEach((b, i) => b.classList.toggle("sel", i === exact));
   $("speedOut").textContent = `${m}×`;
   if (document.activeElement !== custom) custom.value = m;
-  if (save) chrome.storage.sync.set({ multiplier: m });
+  if (save) saveSetting(site, "multiplier", m);
 }
 
 function setDelay(ms, save) {
   delay.value = ms;
   setFill(delay);
   $("delayOut").textContent = `${ms} ms`;
-  if (save) chrome.storage.sync.set({ delay: ms });
+  if (save) saveSetting(site, "delay", ms);
 }
 
-chrome.storage.sync.get(DEFAULTS, (s) => {
+async function showSite(name) {
+  site = name;
+  $(name).checked = true;
+  const s = await loadSettings(name);
+  if (site !== name) return; // switched again while loading
   setSpeed(s.multiplier, false);
   setDelay(s.delay, false);
   $("autoSkip").checked = s.autoSkip;
-});
+}
+
+for (const r of document.querySelectorAll('[name="site"]')) r.addEventListener("change", () => showSite(r.id));
+
+// Open on the site in the current tab (activeTab lets us read its URL).
+chrome.tabs.query({ active: true, currentWindow: true }, ([tab]) =>
+  showSite(siteOf(new URL(tab?.url || "about:blank").hostname) ?? site)
+);
 
 speed.addEventListener("input", () => setSpeed(PRESETS[speed.value], true));
-$("autoSkip").addEventListener("change", (e) => chrome.storage.sync.set({ autoSkip: e.target.checked }));
+$("autoSkip").addEventListener("change", (e) => saveSetting(site, "autoSkip", e.target.checked));
 delay.addEventListener("input", () => setDelay(+delay.value, true));
 custom.addEventListener("input", () => {
   const v = Math.round(parseFloat(custom.value) * 100) / 100;

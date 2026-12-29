@@ -4,7 +4,8 @@
   "version": "1.0.0",
   "description": "Hold left click on the Netflix or Disney+ player or hold Space to speed up playback.",
   "permissions": [
-    "storage"
+    "storage",
+    "activeTab"
   ],
   "action": {
     "default_popup": "popup.html"
@@ -16,6 +17,7 @@
         "https://www.disneyplus.com/*"
       ],
       "js": [
+        "settings.js",
         "content.js"
       ],
       "run_at": "document_start"
