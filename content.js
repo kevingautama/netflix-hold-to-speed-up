@@ -40,6 +40,15 @@ const onVideoArea = (t) =>
 
 const isTyping = (t) => t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
 
+// Space belongs to a player button only if the user tabbed to it. Buttons keep focus after a mouse click too, and
+// :focus-visible can't tell the two apart: Chrome turns it on at the next key press.
+let tabbed = false;
+window.addEventListener("pointerdown", () => (tabbed = false), true);
+const onTabbedButton = (e) => {
+  const t = e.composedPath()[0]; // e.target would be the host for buttons inside a shadow root
+  return tabbed && t instanceof Element && t.closest('button, [role="button"]');
+};
+
 const block = (e) => {
   e.preventDefault();
   e.stopImmediatePropagation();
@@ -124,7 +133,9 @@ window.addEventListener(
 window.addEventListener(
   "keydown",
   (e) => {
+    if (e.code === "Tab") tabbed = true;
     if (e.code !== "Space" || isTyping(e.target) || !getVideo()) return;
+    if (!keyDown && onTabbedButton(e)) return;
     block(e);
     if (keyDown) return; // ignore key auto-repeat
     keyDown = true;

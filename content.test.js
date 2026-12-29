@@ -33,6 +33,7 @@ const target = new Element();
 function fire(type, props) {
   let blocked = false;
   const e = { target, isTrusted: true, button: 0, code: "Space", preventDefault() {}, stopImmediatePropagation: () => (blocked = true), ...props };
+  e.composedPath = () => [e.target];
   for (const h of handlers[type]) h(e);
   return blocked;
 }
@@ -116,6 +117,19 @@ new Function(fs.readFileSync(`${__dirname}/settings.js`, "utf8") + fs.readFileSy
   assert.equal(video.playbackRate, 1);
   location.pathname = "/watch/3";
   fire("loadeddata", { target: video });
+  assert.equal(video.playbackRate, 1);
+
+  // Space presses a button reached with Tab, but still holds to speed on one that was clicked with the mouse.
+  const button = new Element();
+  button.closest = () => button;
+  fire("keydown", { code: "Tab" });
+  assert.deepEqual(["keydown", "keyup"].map((t) => fire(t, { target: button })), [false, false]);
+  assert.equal(video.paused, false);
+  fire("pointerdown", { target: button });
+  assert.equal(fire("keydown", { target: button }), true);
+  await sleep(40);
+  assert.equal(video.playbackRate, 2);
+  fire("keyup", { target: button });
   assert.equal(video.playbackRate, 1);
   console.log("ok");
 })();
