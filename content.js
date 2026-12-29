@@ -2,17 +2,19 @@ const SITE = siteOf(location.hostname);
 let { multiplier, delay, autoSkip } = DEFAULTS;
 
 let active = null; // which input started the speed-up: "key" | "mouse" | null
-let savedRate = null;
+let locked = false; // speed stays on after release
+let savedRate = null; // rate to go back to once neither held nor locked
 let keyTimer = null;
 let keyDown = false;
 let mouseTimer = null;
 let suppressClick = false;
 let badge = null;
+let fade = null;
 
 async function applySettings() {
   ({ multiplier, delay, autoSkip } = await loadSettings(SITE));
   const v = getVideo();
-  if (active && v) {
+  if ((active || locked) && v) {
     v.playbackRate = multiplier;
     showBadge(true);
   }
@@ -51,6 +53,7 @@ function showBadge(on) {
       "padding:8px 18px;border-radius:999px;background:rgba(20,20,20,.75);backdrop-filter:blur(8px);" +
       "color:#fff;font:600 18px/1 system-ui,sans-serif;letter-spacing:.02em;box-shadow:0 4px 20px rgba(0,0,0,.4)";
   }
+  fade?.cancel();
   if (!on) return badge.remove();
   // Wall-clock end time if playback stays at this speed.
   const v = getVideo();
@@ -58,27 +61,63 @@ function showBadge(on) {
   const end = Number.isFinite(left)
     ? ` · ends ${new Date(Date.now() + left * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`
     : "";
-  badge.textContent = `${multiplier}× ▸▸${end}`;
+  badge.textContent = `${locked ? "🔒 " : ""}${multiplier}× ▸▸${end}`;
   // In fullscreen only the fullscreen element's subtree is rendered.
   (document.fullscreenElement || document.body).append(badge);
+  // Locked and nothing held: don't cover the video for the rest of the episode.
+  if (!active) {
+    fade = badge.animate({ opacity: [1, 1, 0] }, 2000);
+    fade.onfinish = () => badge.remove();
+  }
 }
 
 function startSpeed(src) {
   const v = getVideo();
   if (!v || active) return;
   active = src;
-  savedRate = v.playbackRate;
+  // Holding again takes over from the lock, so releasing returns to the original speed.
+  if (!locked) savedRate = v.playbackRate;
+  locked = false;
   v.playbackRate = multiplier;
   showBadge(true);
 }
 
 function stopSpeed(src) {
   if (!active || (src && src !== active)) return;
-  const v = getVideo();
-  if (v) v.playbackRate = savedRate;
+  active = null;
+  if (locked) showBadge(true);
+  else resetSpeed();
+}
+
+function resetSpeed() {
+  // Every video, not just the current one: the next episode may have preloaded in its own element.
+  for (const v of document.querySelectorAll("video")) v.playbackRate = savedRate;
   active = savedRate = null;
+  locked = false;
   showBadge(false);
 }
+
+// Leaving the player ends the lock, so the next title you pick starts at normal speed.
+navigation.addEventListener("currententrychange", () => {
+  if ((active || locked) && !onWatch()) resetSpeed();
+});
+
+// Tapping the other input mid-hold (click while holding Space, or Space while holding click).
+function lockSpeed() {
+  locked = true;
+  showBadge(true);
+}
+
+// Loading the next episode resets playbackRate. Media events don't bubble, but they can be captured.
+window.addEventListener(
+  "loadeddata",
+  (e) => {
+    if (!(active || locked) || !onWatch()) return;
+    e.target.playbackRate = multiplier;
+    showBadge(true);
+  },
+  true
+);
 
 // --- Space: hold = speed, short tap = play/pause ---
 // Capture phase on window so we run before the player's own Space handler.
@@ -89,6 +128,7 @@ window.addEventListener(
     block(e);
     if (keyDown) return; // ignore key auto-repeat
     keyDown = true;
+    if (active === "mouse") return lockSpeed();
     keyTimer = setTimeout(() => {
       keyTimer = null;
       startSpeed("key");
@@ -122,6 +162,11 @@ window.addEventListener(
   (e) => {
     suppressClick = false;
     if (e.button !== 0 || !onVideoArea(e.target)) return;
+    if (active === "key") {
+      block(e);
+      suppressClick = true;
+      return lockSpeed();
+    }
     mouseTimer = setTimeout(() => {
       mouseTimer = null;
       suppressClick = true;
@@ -136,7 +181,8 @@ for (const type of ["pointerup", "mouseup", "click"]) {
   window.addEventListener(
     type,
     (e) => {
-      if (e.button !== 0) return;
+      // Untrusted = our own auto-skip click; blocking it would also let the release click through.
+      if (e.button !== 0 || !e.isTrusted) return;
       if (type === "mouseup") {
         clearTimeout(mouseTimer);
         mouseTimer = null;
@@ -172,7 +218,7 @@ window.addEventListener(
   { capture: true, passive: false }
 );
 
-// Releasing outside the window / alt-tabbing must not leave playback stuck fast.
+// Releasing outside the window / alt-tabbing must not leave playback stuck fast (unless it's locked).
 window.addEventListener("blur", () => {
   keyDown = false;
   clearTimeout(keyTimer);

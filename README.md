@@ -4,6 +4,7 @@ A Chromium extension that temporarily speeds up Netflix and Disney+ while you ho
 
 - **Hold Space** or **hold left click** on the player to speed up; release to return to normal speed.
 - While holding, **scroll up/down** to step the speed through the presets; the new speed is saved.
+- **Lock the speed**: while holding Space, click the video (or while holding click, tap Space). It stays fast after you let go, including into the next episode. Hold and release again to unlock; leaving the player unlocks too.
 - A quick tap / click still plays and pauses as usual.
 - Pick the speed from presets (1.25×–4×) or enter a custom value (0.25×–16×).
 - While speeding up, the badge shows when the episode will end at that speed.
